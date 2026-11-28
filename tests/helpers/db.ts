@@ -25,7 +25,7 @@ export async function freshDb() {
 
   await db.exec(SUPABASE_STUBS);
 
-  for (const f of ['0001_schema.sql', '0002_rls.sql', '0003_rpcs.sql']) {
+  for (const f of ['0001_schema.sql', '0002_rls.sql', '0003_rpcs.sql', '0004_rate_limits.sql']) {
     await db.exec(readFileSync(join(root, 'supabase', 'migrations', f), 'utf8'));
   }
 
