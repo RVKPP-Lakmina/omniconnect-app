@@ -55,6 +55,7 @@ scripts/check-secrets.mjs  fails CI if a secret-shaped string reaches the bundle
 - OAuth `state`: 256-bit random, stored as SHA-256, 10-minute expiry, consumed with `DELETE … RETURNING` (replay → rejected).
 - Webhook: raw-body HMAC-SHA256, constant-time compare, size cap, two-layer dedupe.
 - Sends: confirm dialog → `operation_id` → server lock → `uncertain` on ambiguity → admin reconciliation.
+- Rate limiting: per-user limits on send, sync, OAuth and connect endpoints (atomic counter, HTTP 429 + `Retry-After`), plus per-IP shedding of forged webhook requests (`supabase/functions/_shared/limits.ts`).
 - No unofficial WhatsApp libraries and no simulated OAuth: every connect button opens Meta's real dialog or calls the official Graph API.
 
 ## Setup
@@ -99,7 +100,7 @@ Deploy to Vercel: import the repo, framework *Vite*, set the `VITE_*` variables 
 ```sh
 npm run dev           # local dev server
 npm run build         # type-check + production build
-npm test              # RLS/idempotency (PGlite) + pure logic: 41 tests
+npm test              # RLS/idempotency (PGlite) + pure logic: 56 tests
 npm run check:edge    # deno type-check of every Edge Function
 npm run format        # Prettier + ESLint spacing rules (blank line before return, etc.)
 npm run lint          # ESLint

@@ -304,6 +304,29 @@ stateDiagram-v2
 
 Tested: duplicate `operation_id` → no second claim; active/uncertain send blocks a second `operation_id`; admin resolution unblocks; 5xx classified ambiguous, 4xx not.
 
+### 4.4 Rate limiting & abuse protection
+
+Meta enforces its own limits, but OmniConnect also protects itself and its customers' pages from a runaway script, a compromised account, or a flood of forged webhooks.
+
+| Where | Limit (per user, per workspace) | Why |
+|---|---|---|
+| `send-reply` | 30 / minute | Real messages to real customers; stops a loop from spamming |
+| `sync-channel` | 5 / minute | Fans out to several Graph calls per request |
+| `oauth-start` | 10 / 10 minutes | Each call writes a server-side `state` row |
+| `whatsapp-signup`, `whatsapp-sandbox` | 5 / 10 minutes each | Exercises Graph with real credentials |
+| `get-selection`, `confirm-assets` | 10 / 10 minutes each | Staged-selection reads / writes |
+| `meta-webhook` (forged requests) | 30 bad signatures / minute / IP | Cheap shedding before any body is read |
+
+**How it works**
+
+- `check_rate_limit(key, limit, window)` is a `SECURITY DEFINER` function over a `rate_limits(key, window_start, hits)` table. The counter is incremented with `INSERT … ON CONFLICT DO UPDATE`, so two simultaneous requests cannot both slip under the limit. Table and function are server-only (RLS on, no client grants).
+- Keys are `endpoint:workspace:user`, and the check runs **after** authentication so anonymous traffic can never spend a real user's budget.
+- Over the limit, the function answers **HTTP 429** with a `Retry-After` header and a JSON `retryAfter`; the UI turns that into "You're going a little fast. Please wait 42s and try again." Rules live in one file (`_shared/limits.ts`).
+- **Fails open:** if the counter is unavailable we log and allow the request, so a limiter outage cannot take sending down.
+- Webhook shedding uses a small in-memory counter per isolate. That is deliberately best effort (isolates are short-lived and not shared) and only cuts repeated forged traffic early; the HMAC check remains the real gate, and genuine Meta deliveries are never rate limited by us.
+
+**Known trade-offs.** Fixed windows allow up to 2× the limit across a window boundary (acceptable here; a sliding window or token bucket is the upgrade if needed). Limits are per user, so a very large team sharing one workspace may need a workspace-level budget added in production. Meta's own limits (codes 4, 17, 32, 613, 429) are still mapped to a readable message.
+
 ---
 
 ## 5. Meta App Review & production readiness plan
