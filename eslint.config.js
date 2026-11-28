@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import unusedImports from 'eslint-plugin-unused-imports';
 
 // Prettier owns line wrapping and indentation. ESLint only enforces the blank-line spacing
 // that Prettier cannot: breathing room around returns, blocks and declaration groups.
@@ -24,6 +25,7 @@ export default tseslint.config(
   },
   {
     files: ['**/*.{ts,tsx,js,mjs}'],
+    plugins: { 'unused-imports': unusedImports },
     rules: {
       'padding-line-between-statements': [
         'error',
@@ -40,7 +42,14 @@ export default tseslint.config(
         { blankLine: 'any', prev: 'import', next: 'import' },
       ],
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      // Unused imports are a hard error (red) and are removed automatically by `eslint --fix`.
+      'unused-imports/no-unused-imports': 'error',
+      // Other unused variables stay warnings. The base rule is off so imports are not reported twice.
+      '@typescript-eslint/no-unused-vars': 'off',
+      'unused-imports/no-unused-vars': [
+        'warn',
+        { vars: 'all', args: 'after-used', argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
