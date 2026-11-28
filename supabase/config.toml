@@ -1,0 +1,33 @@
+project_id = "omniconnect"
+
+# Auth is enforced INSIDE each function (requireMember -> auth.getUser + workspace role check) so behaviour is
+# identical for legacy and asymmetric JWT keys. Public endpoints (callback, webhook, deletion) have no user JWT at all.
+[functions.oauth-start]
+verify_jwt = false
+[functions.oauth-callback]
+verify_jwt = false
+[functions.get-selection]
+verify_jwt = false
+[functions.confirm-assets]
+verify_jwt = false
+[functions.whatsapp-signup]
+verify_jwt = false
+[functions.whatsapp-sandbox]
+verify_jwt = false
+[functions.meta-webhook]
+verify_jwt = false
+[functions.send-reply]
+verify_jwt = false
+[functions.sync-channel]
+verify_jwt = false
+[functions.disconnect-account]
+verify_jwt = false
+[functions.data-deletion]
+verify_jwt = false
+
+# Facebook sign-in for the APPLICATION (separate from business channel OAuth).
+[auth.external.facebook]
+enabled = true
+client_id = "env(META_APP_ID)"
+secret = "env(META_APP_SECRET)"
+redirect_uri = ""
