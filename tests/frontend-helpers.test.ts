@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getReplyBlockedReason } from '@/pages/inbox/utils/replyBlockedReason';
 import { formatRemaining, relativeTime } from '@/lib/time';
 import { initials } from '@/lib/text';
+import { ApiError, errorMessage } from '@/lib/api';
 import type { Account, Conversation } from '@/types';
 
 const NOW = Date.UTC(2026, 10, 28, 12, 0, 0);
@@ -86,5 +87,27 @@ describe('time helpers', () => {
     expect(initials('Maya Fernando')).toBe('MF');
     expect(initials('  ')).toBe('?');
     expect(initials('single')).toBe('S');
+  });
+});
+
+describe('errorMessage', () => {
+  it('words rate limits specifically and includes the wait time', () => {
+    const limited = new ApiError('Too many requests. Try again in 42s.', 429, undefined, 42);
+
+    expect(limited.isRateLimited).toBe(true);
+    expect(errorMessage(limited)).toBe(
+      "You're going a little fast. Please wait 42s and try again.",
+    );
+  });
+
+  it('falls back gracefully without a Retry-After value', () => {
+    expect(errorMessage(new ApiError('x', 429))).toMatch(/wait a moment/i);
+  });
+
+  it('passes ordinary errors through unchanged', () => {
+    expect(errorMessage(new ApiError('Reconnect this channel', 400))).toBe(
+      'Reconnect this channel',
+    );
+    expect(errorMessage('weird')).toBe('Something went wrong');
   });
 });

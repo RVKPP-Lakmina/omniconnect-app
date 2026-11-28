@@ -5,8 +5,14 @@ export class ApiError extends Error {
     message: string,
     public status?: number,
     public body?: unknown,
+    /** Seconds until the caller may retry; only set on rate-limited (429) responses. */
+    public retryAfter?: number,
   ) {
     super(message);
+  }
+
+  get isRateLimited() {
+    return this.status === 429;
   }
 }
 
@@ -27,7 +33,7 @@ export async function invoke<T = unknown>(name: string, body: Record<string, unk
       /* keep generic message */
     }
 
-    throw new ApiError(message, res?.status, parsed);
+    throw new ApiError(message, res?.status, parsed, readRetryAfter(res, parsed));
   }
 
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
@@ -37,5 +43,24 @@ export async function invoke<T = unknown>(name: string, body: Record<string, unk
   return data as T;
 }
 
-export const errorMessage = (e: unknown) =>
-  e instanceof Error ? e.message : 'Something went wrong';
+/** Retry-After from the response header, falling back to the JSON body. */
+function readRetryAfter(res: Response | undefined, body: unknown): number | undefined {
+  const header = Number(res?.headers.get('retry-after'));
+
+  if (Number.isFinite(header) && header > 0) return header;
+
+  const fromBody = Number((body as { retryAfter?: number } | undefined)?.retryAfter);
+
+  return Number.isFinite(fromBody) && fromBody > 0 ? fromBody : undefined;
+}
+
+/** User-facing message for any thrown value. Rate limits get a friendlier, specific wording. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError && e.isRateLimited) {
+    return e.retryAfter
+      ? `You're going a little fast. Please wait ${e.retryAfter}s and try again.`
+      : "You're going a little fast. Please wait a moment and try again.";
+  }
+
+  return e instanceof Error ? e.message : 'Something went wrong';
+}

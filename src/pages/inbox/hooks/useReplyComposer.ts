@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useSession } from '@/hooks';
-import { ApiError } from '@/lib/api';
+import { ApiError, errorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { sendReply } from '@/services/replies';
 import type { Conversation } from '@/types';
@@ -74,7 +74,7 @@ export function useReplyComposer(conversation: Conversation) {
 
       if (serverAnswered) {
         // A definite failure: drop the attempt so the next send gets a new key.
-        toast.error(error.message);
+        toast.error(errorMessage(error));
         setAttempt(null);
         setConfirmOpen(false);
       } else {
