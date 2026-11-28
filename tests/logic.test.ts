@@ -10,6 +10,8 @@ import {
 import { replyWindowOpen, REPLY_WINDOW_MS } from '../supabase/functions/_shared/window';
 import { classifyGraphError } from '../supabase/functions/_shared/graph-errors';
 import { parseWebhook } from '../supabase/functions/_shared/webhook-parse';
+import { MemoryRateLimiter } from '../supabase/functions/_shared/memory-limit';
+import { LIMITS, WEBHOOK_BAD_SIGNATURE_LIMIT } from '../supabase/functions/_shared/limits';
 
 const SECRET = 'app-secret';
 const sign = (raw: string, secret = SECRET) =>
@@ -262,5 +264,58 @@ describe('webhook parsing', () => {
       }),
     ).toEqual([]);
     expect(parseWebhook({ object: 'user', entry: [] })).toEqual([]);
+  });
+});
+
+describe('MemoryRateLimiter (webhook forged-request shedding)', () => {
+  const T0 = 1_000_000;
+
+  it('limits a key once it has used its budget, then recovers after the window', () => {
+    const limiter = new MemoryRateLimiter(3, 60_000);
+
+    expect(limiter.isLimited('ip', T0)).toBe(false);
+
+    for (let i = 0; i < 3; i++) limiter.hit('ip', T0);
+
+    expect(limiter.isLimited('ip', T0 + 1000)).toBe(true);
+    expect(limiter.retryAfterSeconds('ip', T0 + 1000)).toBe(59);
+    expect(limiter.isLimited('ip', T0 + 60_001)).toBe(false);
+  });
+
+  it('tracks keys independently and never counts on isLimited()', () => {
+    const limiter = new MemoryRateLimiter(1, 60_000);
+
+    limiter.hit('a', T0);
+    limiter.isLimited('b', T0);
+    limiter.isLimited('b', T0);
+
+    expect(limiter.isLimited('a', T0)).toBe(true);
+    expect(limiter.isLimited('b', T0)).toBe(false);
+  });
+
+  it('keeps memory bounded under a flood of distinct keys', () => {
+    const limiter = new MemoryRateLimiter(1, 60_000);
+
+    for (let i = 0; i < 12_000; i++) limiter.hit(`ip-${i}`, T0);
+
+    // Oldest entries are evicted, newest are still tracked.
+    expect(limiter.isLimited('ip-11999', T0)).toBe(true);
+    expect(limiter.isLimited('ip-0', T0)).toBe(false);
+  });
+});
+
+describe('rate limit rules', () => {
+  it('every rule is a positive limit over a positive window', () => {
+    for (const rule of [...Object.values(LIMITS), WEBHOOK_BAD_SIGNATURE_LIMIT]) {
+      expect(rule.limit).toBeGreaterThan(0);
+      expect(rule.windowSeconds).toBeGreaterThan(0);
+    }
+  });
+
+  it('sync is throttled harder than sending (it fans out to many Graph calls)', () => {
+    const perMinute = (r: { limit: number; windowSeconds: number }) =>
+      (r.limit / r.windowSeconds) * 60;
+
+    expect(perMinute(LIMITS.syncChannel)).toBeLessThan(perMinute(LIMITS.sendReply));
   });
 });
