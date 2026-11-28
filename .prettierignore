@@ -4,3 +4,4 @@ package-lock.json
 *.md
 supabase/migrations
 supabase/config.toml
+supabase/templates

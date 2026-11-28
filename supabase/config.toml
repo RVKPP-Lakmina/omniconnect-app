@@ -31,3 +31,21 @@ enabled = true
 client_id = "env(META_APP_ID)"
 secret = "env(META_APP_SECRET)"
 redirect_uri = ""
+
+# Branded auth emails (applied locally and with `supabase config push`; hosted projects can also paste
+# these into Authentication > Emails in the dashboard).
+[auth.email.template.confirmation]
+subject = "Confirm your OmniConnect account"
+content_path = "./supabase/templates/confirmation.html"
+[auth.email.template.recovery]
+subject = "Reset your OmniConnect password"
+content_path = "./supabase/templates/recovery.html"
+[auth.email.template.magic_link]
+subject = "Your OmniConnect sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+[auth.email.template.invite]
+subject = "You've been invited to OmniConnect"
+content_path = "./supabase/templates/invite.html"
+[auth.email.template.email_change]
+subject = "Confirm your new OmniConnect email"
+content_path = "./supabase/templates/email_change.html"
