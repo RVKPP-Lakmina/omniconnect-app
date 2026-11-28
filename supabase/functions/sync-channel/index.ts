@@ -1,5 +1,7 @@
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { db, ok } from '../_shared/db.ts';
 import { syncAccount } from '../_shared/sync.ts';
 import { ProviderError } from '../_shared/graph.ts';
@@ -7,8 +9,10 @@ import { ProviderError } from '../_shared/graph.ts';
 Deno.serve(
   handler(async (req) => {
     const body = await req.json().catch(() => ({}));
+    const { user } = await requireMember(req, body.workspaceId, ['admin', 'marketing']);
 
-    await requireMember(req, body.workspaceId, ['admin', 'marketing']);
+    await enforceRateLimit('sync-channel', user.id, body.workspaceId, LIMITS.syncChannel);
+
     const acc = ok(
       await db
         .from('connected_accounts')

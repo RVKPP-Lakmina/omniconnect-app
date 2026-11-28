@@ -4,6 +4,8 @@
 //  3. idempotency key (operation_id)     6. repeating an operation_id returns the stored result, never calls Meta
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { db, ok, one, loadToken } from '../_shared/db.ts';
 import { ProviderError } from '../_shared/graph.ts';
 import { sendTextViaMeta } from '../_shared/outbound.ts';
@@ -33,6 +35,8 @@ Deno.serve(
       'marketing',
       'agent',
     ]);
+
+    await enforceRateLimit('send-reply', user.id, body.workspaceId, LIMITS.sendReply);
 
     // 1. Validate the request.
     const operationId = String(body.operationId ?? '');

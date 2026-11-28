@@ -1,6 +1,8 @@
 // Step 1 of Facebook / Instagram connect: create a single-use server-side `state` and return the Meta dialog URL.
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { db, env, ok, callbackUrl } from '../_shared/db.ts';
 import { graphVersion } from '../_shared/graph.ts';
 import { randomToken, sha256Hex } from '../_shared/crypto.ts';
@@ -26,6 +28,9 @@ Deno.serve(
   handler(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { user } = await requireMember(req, body.workspaceId, ['admin']);
+
+    await enforceRateLimit('oauth-start', user.id, body.workspaceId, LIMITS.oauthStart);
+
     const platform = body.platform as 'facebook' | 'instagram';
 
     if (!(platform in SCOPES)) throw new HttpError('Unsupported platform');

@@ -2,6 +2,8 @@
 // fetched and stored (Vault), webhooks subscribed, and history synced.
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { db, ok, loadToken } from '../_shared/db.ts';
 import { graph } from '../_shared/graph.ts';
 import { connectAccount } from '../_shared/accounts.ts';
@@ -13,6 +15,9 @@ Deno.serve(
   handler(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { user } = await requireMember(req, body.workspaceId, ['admin']);
+
+    await enforceRateLimit('confirm-assets', user.id, body.workspaceId, LIMITS.assetSelection);
+
     const ids: string[] = Array.isArray(body.assetIds) ? body.assetIds.map(String) : [];
 
     if (!ids.length) throw new HttpError('Select at least one account to connect');

@@ -3,6 +3,8 @@
 // we only accept them if the token obtained from the code can actually read them on the Graph API.
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { env } from '../_shared/db.ts';
 import { graph, graphPublic } from '../_shared/graph.ts';
 import { connectAccount } from '../_shared/accounts.ts';
@@ -11,6 +13,9 @@ Deno.serve(
   handler(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { user } = await requireMember(req, body.workspaceId, ['admin']);
+
+    await enforceRateLimit('whatsapp-signup', user.id, body.workspaceId, LIMITS.whatsappConnect);
+
     const code = String(body.code ?? '');
 
     if (!code) throw new HttpError('Authorization code missing. Finish the Meta signup dialog.');

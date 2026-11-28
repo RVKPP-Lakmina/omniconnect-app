@@ -4,6 +4,8 @@
 // temporary test token). Both ids are validated against Graph before anything is saved.
 import { handler, json, HttpError } from '../_shared/http.ts';
 import { requireMember } from '../_shared/auth.ts';
+import { LIMITS } from '../_shared/limits.ts';
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
 import { graph } from '../_shared/graph.ts';
 import { connectAccount } from '../_shared/accounts.ts';
 
@@ -11,6 +13,9 @@ Deno.serve(
   handler(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { user } = await requireMember(req, body.workspaceId, ['admin']);
+
+    await enforceRateLimit('whatsapp-sandbox', user.id, body.workspaceId, LIMITS.whatsappConnect);
+
     const wabaId = String(body.wabaId ?? '').trim(),
       phoneId = String(body.phoneNumberId ?? '').trim();
 
